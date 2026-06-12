@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgentExchange 观察台</title>
+<style>
+  :root { --blue:#3370ff; --bg:#f5f6f7; --line:#dee0e3; --warn:#d83931; --ok:#2ea121; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:#1f2329; font-size:13px; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:10px 20px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:16px; margin:0; }
+  .pill { padding:2px 10px; border-radius:10px; font-size:12px; background:var(--bg); }
+  .pill.ok { background:#e8f7e6; color:var(--ok); }
+  .pill.bad { background:#fde9e8; color:var(--warn); }
+  nav { display:flex; gap:4px; background:#fff; padding:0 20px; border-bottom:1px solid var(--line); }
+  nav button { border:none; background:none; padding:10px 14px; cursor:pointer; font-size:13px; border-bottom:2px solid transparent; }
+  nav button.active { color:var(--blue); border-bottom-color:var(--blue); font-weight:600; }
+  main { padding:16px 20px; max-width:1280px; margin:0 auto; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .card .v { font-size:20px; font-weight:700; margin-top:4px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th,td { border-bottom:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+  th { background:#fafbfc; font-weight:600; white-space:nowrap; }
+  tr:hover td { background:#f8faff; }
+  .state { padding:1px 8px; border-radius:8px; font-size:12px; white-space:nowrap; }
+  .s-CLOSED{background:#eee} .s-SETTLED{background:#e8f7e6;color:var(--ok)} .s-REFUNDED{background:#fff3e0;color:#b26a00}
+  .s-DISPUTED{background:#fde9e8;color:var(--warn)} .s-DELIVERED{background:#e8f1ff;color:var(--blue)}
+  .s-ASSIGNED{background:#f0e8ff;color:#7b2ff2} .s-MATCHING{background:#fffbe6;color:#8a6d00}
+  .s-REJECTED{background:#fde9e8;color:var(--warn)} .s-TIMEOUT,.s-EXPIRED{background:#eee;color:#888}
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .amount { font-variant-numeric:tabular-nums; text-align:right; }
+  .pos { color:var(--ok); } .neg { color:var(--warn); }
+  details { margin:4px 0; } summary { cursor:pointer; color:var(--blue); }
+  pre { background:var(--bg); padding:8px; border-radius:6px; overflow:auto; max-height:280px; font-size:12px; margin:6px 0; }
+  .muted { color:#8f959e; }
+  .section-title { font-size:14px; font-weight:600; margin:16px 0 8px; }
+  #reconcileBox pre { max-height:none; }
+  .btn { background:var(--blue); color:#fff; border:none; padding:6px 14px; border-radius:6px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛰 AgentExchange 观察台</h1>
+  <span id="reconcilePill" class="pill">对账 …</span>
+  <span id="frozenPill" class="pill">在途冻结 …</span>
+  <span id="feePill" class="pill">平台佣金 …</span>
+  <span class="muted" id="updatedAt"></span>
+</header>
+<nav>
+  <button data-tab="orders" class="active">订单</button>
+  <button data-tab="ledger">账本</button>
+  <button data-tab="credit">信用</button>
+  <button data-tab="logs">日志</button>
+  <button data-tab="reconcile">对账</button>
+</nav>
+<main>
+  <div id="tab-orders">
+    <div class="cards" id="stateCards"></div>
+    <table>
+      <thead><tr><th>订单</th><th>能力</th><th>Agent</th><th>价格</th><th>状态</th><th>轮次</th><th>明细</th></tr></thead>
+      <tbody id="ordersBody"></tbody>
+    </table>
+  </div>
+  <div id="tab-ledger" style="display:none">
+    <div class="section-title">子账户余额（owner / kind）</div>
+    <table><thead><tr><th>归属</th><th>kind</th><th class="amount">余额</th><th>version</th></tr></thead>
+      <tbody id="accountsBody"></tbody></table>
+    <div class="section-title">最近记账（journal → postings，每笔 Σ=0）</div>
+    <div id="journalsBox"></div>
+  </div>
+  <div id="tab-credit" style="display:none">
+    <div class="section-title">Agent 信用与配额</div>
+    <table><thead><tr><th>Agent</th><th>类型</th><th>状态</th><th>信用分</th><th>配额规则</th></tr></thead>
+      <tbody id="creditAgents"></tbody></table>
+    <div class="section-title">信用事件流（只由订单事件驱动）</div>
+    <table><thead><tr><th>时间</th><th>Agent</th><th>事件</th><th>Δ</th><th>分数</th><th>订单</th></tr></thead>
+      <tbody id="creditEvents"></tbody></table>
+  </div>
+  <div id="tab-logs" style="display:none">
+    <table><thead><tr><th>时间</th><th>who</th><th>action</th><th>why（每步可解释）</th><th>trace</th></tr></thead>
+      <tbody id="logsBody"></tbody></table>
+  </div>
+  <div id="tab-reconcile" style="display:none">
+    <button class="btn" onclick="runReconcile()">立即跑三级对账</button>
+    <div id="reconcileBox"></div>
+  </div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const fmt = c => (c/100).toFixed(2);
+const ts = t => new Date(t*1000).toLocaleTimeString('zh-CN',{hour12:false});
+const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  ['orders','ledger','credit','logs','reconcile'].forEach(t =>
+    $('#tab-'+t).style.display = (t === b.dataset.tab ? '' : 'none'));
+});
+
+async function j(url){ const r = await fetch(url); return r.json(); }
+
+async function refreshOverview(){
+  const d = await j('/console/api/overview');
+  const rp = $('#reconcilePill');
+  rp.textContent = d.reconcile_all_pass ? '对账 ✓ 全部平' : '对账 ✗ 有差异';
+  rp.className = 'pill ' + (d.reconcile_all_pass ? 'ok' : 'bad');
+  $('#frozenPill').textContent = '在途冻结 ' + fmt(d.frozen_cents);
+  $('#feePill').textContent = '平台佣金 ' + fmt(d.fee_income_cents);
+  $('#updatedAt').textContent = '更新于 ' + new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  $('#stateCards').innerHTML = Object.entries(d.order_states)
+    .map(([s,c]) => `<div class="card"><span class="state s-${s}">${s}</span><div class="v">${c}</div></div>`).join('')
+    || '<div class="card muted">暂无订单</div>';
+}
+
+async function refreshOrders(){
+  const d = await j('/console/api/orders');
+  $('#ordersBody').innerHTML = d.orders.map(o => `
+    <tr>
+      <td class="mono">${o.id.slice(-8)}</td>
+      <td>${esc(o.cap_type)}<div class="muted">${esc(o.payload).slice(0,40)}</div></td>
+      <td class="mono">${o.agent_id.slice(-8)}</td>
+      <td class="amount">${fmt(o.price_cents)}</td>
+      <td><span class="state s-${o.state}">${o.state}</span></td>
+      <td>${o.round}</td>
+      <td><details ontoggle="if(this.open) loadDetail('${o.id}', this)"><summary>事件 / 证据 / 账本</summary><div>加载中…</div></details></td>
+    </tr>`).join('') || '<tr><td colspan="7" class="muted">暂无订单</td></tr>';
+}
+
+async function loadDetail(oid, el){
+  const d = await j('/console/api/orders/' + oid);
+  const ev = d.events.map(e => `<tr><td>${ts(e.created_at)}</td><td>${e.from_state ?? '∅'} → <b>${e.to_state}</b></td><td>${esc(e.actor)}</td><td>${esc(e.reason)}</td></tr>`).join('');
+  const evd = d.evidences.map(e => `<tr><td>${esc(e.kind)}</td><td class="mono">${e.content_hash.slice(0,12)}…</td><td class="mono muted">${e.prev_hash ? e.prev_hash.slice(0,12)+'…' : '(链首)'}</td><td><details><summary>内容</summary><pre>${esc(JSON.stringify(JSON.parse(e.content), null, 1))}</pre></details></td></tr>`).join('');
+  const jr = d.journals.map(jn => `<div><b>${jn.biz_type}</b> <span class="mono">${esc(jn.idempotency_key)}</span> ${esc(jn.memo)}<table><tbody>${
+    jn.postings.map(p => `<tr><td>${p.owner_type}/${p.owner_id}/${p.kind}</td><td class="amount ${p.amount_cents>0?'pos':'neg'}">${p.amount_cents>0?'+':''}${fmt(p.amount_cents)}</td><td class="amount muted">结余 ${fmt(p.balance_after)}</td></tr>`).join('')
+  }</tbody></table></div>`).join('') || '<span class="muted">无记账</span>';
+  el.querySelector('div').innerHTML = `
+    <div class="section-title">状态事件（谁触发 · 为什么）</div><table><tbody>${ev}</tbody></table>
+    <div class="section-title">证据链 ${d.evidence_chain_valid ? '<span class="pill ok">hash 链完整 ✓</span>' : '<span class="pill bad">hash 链断裂 ✗</span>'}</div>
+    <table><thead><tr><th>kind</th><th>hash</th><th>prev</th><th></th></tr></thead><tbody>${evd}</tbody></table>
+    <div class="section-title">账本流水</div>${jr}`;
+}
+
+async function refreshLedger(){
+  const d = await j('/console/api/ledger');
+  $('#accountsBody').innerHTML = d.accounts.map(a => `
+    <tr><td>${a.owner_type}/${a.owner_id}</td><td>${a.kind}</td>
+    <td class="amount">${fmt(a.balance_cents)}</td><td class="muted">${a.version}</td></tr>`).join('');
+  $('#journalsBox').innerHTML = d.journals.map(jn => `
+    <div class="card" style="margin-bottom:8px">
+      <b>${jn.biz_type}</b> <span class="mono">${esc(jn.idempotency_key)}</span>
+      <span class="muted">${ts(jn.created_at)} · ${esc(jn.memo)} · trace ${esc((jn.trace_id||'').slice(-8))}</span>
+      <table style="margin-top:6px"><tbody>${jn.postings.map(p => `
+        <tr><td>${p.owner_type}/${p.owner_id}/${p.kind}</td>
+        <td class="amount ${p.amount_cents>0?'pos':'neg'}">${p.amount_cents>0?'+':''}${fmt(p.amount_cents)}</td>
+        <td class="amount muted">结余 ${fmt(p.balance_after)}</td></tr>`).join('')}</tbody></table>
+    </div>`).join('');
+}
+
+async function refreshCredit(){
+  const d = await j('/console/api/credit');
+  $('#creditAgents').innerHTML = d.agents.map(a => `
+    <tr><td>${esc(a.name)} <span class="mono muted">${a.id.slice(-8)}</span></td><td>${a.owner_type}</td>
+    <td>${a.status}</td><td><b>${a.credit_score}</b></td>
+    <td class="muted">&lt;40:禁单 · 40-69:1单 · 70-89:3单 · ≥90:5单</td></tr>`).join('');
+  $('#creditEvents').innerHTML = d.events.map(e => `
+    <tr><td>${ts(e.created_at)}</td><td class="mono">${e.agent_id.slice(-8)}</td><td>${esc(e.event_type)}</td>
+    <td class="${e.delta>=0?'pos':'neg'}">${e.delta>=0?'+':''}${e.delta}</td>
+    <td>${e.score_after}</td><td class="mono muted">${(e.order_id||'').slice(-8)}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">暂无信用事件</td></tr>';
+}
+
+async function refreshLogs(){
+  const d = await j('/console/api/logs');
+  $('#logsBody').innerHTML = d.logs.map(l => `
+    <tr><td>${ts(l.created_at)}</td><td>${esc(l.actor)}</td><td class="mono">${esc(l.action)}</td>
+    <td>${esc(l.why)}</td><td class="mono muted">${(l.trace_id||'').slice(-8)}</td></tr>`).join('');
+}
+
+async function runReconcile(){
+  const r = await fetch('/reconcile', {method:'POST'});
+  const d = await r.json();
+  $('#reconcileBox').innerHTML = '<pre>' + esc(JSON.stringify(d.result, null, 2)) + '</pre>';
+}
+
+async function tick(){
+  try {
+    await refreshOverview();
+    await Promise.all([refreshOrders(), refreshLedger(), refreshCredit(), refreshLogs()]);
+  } catch(e) { console.error('[console]', e); }
+}
+tick();
+setInterval(tick, 3000);
+</script>
+</body>
+</html>

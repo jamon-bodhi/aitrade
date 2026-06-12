@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AgentExchange · Agent 交易网络</title>
+<style>
+  :root {
+    --primary:#3370ff; --primary-2:#5b8cff; --primary-deep:#2b5ce0;
+    --bg:#f4f6fb; --surface:#ffffff; --line:#e6e9f0; --line-2:#eef1f6;
+    --text:#1a2233; --text-2:#5a6478; --text-3:#9aa3b5;
+    --ok:#22a06b; --ok-bg:#e9f7f1; --warn:#b25e09; --warn-bg:#fff4e5;
+    --danger:#d83931; --danger-bg:#fdecec; --info:#2b6fe0; --info-bg:#eaf1ff;
+    --violet:#7b2ff2; --violet-bg:#f2ebfe; --gold:#8a6d00; --gold-bg:#fff9da;
+    --shadow:0 1px 3px rgba(16,24,40,.07), 0 1px 2px rgba(16,24,40,.05);
+    --shadow-lg:0 8px 24px rgba(16,24,40,.10);
+    --r:12px;
+  }
+  * { box-sizing:border-box; }
+  html,body { height:100%; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+         background:var(--bg); color:var(--text); font-size:13.5px; line-height:1.55; }
+  h1,h2,h3 { margin:0; font-weight:650; }
+  button { font-family:inherit; }
+  a { color:var(--primary); text-decoration:none; }
+
+  .btn { display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg,var(--primary),var(--primary-deep));
+         color:#fff; border:none; padding:8px 16px; border-radius:9px; cursor:pointer; font-size:13.5px; font-weight:550;
+         transition:transform .12s, box-shadow .12s; box-shadow:0 2px 6px rgba(51,112,255,.25); }
+  .btn:hover { transform:translateY(-1px); box-shadow:0 4px 12px rgba(51,112,255,.32); }
+  .btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .btn.ghost { background:var(--surface); color:var(--primary); border:1px solid #c9d6f5; box-shadow:none; }
+  .btn.ghost:hover { background:#f4f7ff; }
+  .btn.danger { background:linear-gradient(135deg,#e4574f,#c93028); box-shadow:0 2px 6px rgba(216,57,49,.25); }
+  .btn.sm { padding:5px 12px; font-size:12.5px; border-radius:8px; }
+  input, textarea, select { border:1px solid var(--line); border-radius:9px; padding:8px 11px; font-size:13.5px;
+         font-family:inherit; background:#fff; color:var(--text); transition:border .15s, box-shadow .15s; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(51,112,255,.12); }
+  textarea { width:100%; min-height:56px; resize:vertical; }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); }
+  .pad { padding:16px 18px; }
+  table { width:100%; border-collapse:collapse; background:var(--surface); }
+  .tablebox { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); overflow:hidden; }
+  th,td { border-bottom:1px solid var(--line-2); padding:9px 12px; text-align:left; vertical-align:top; }
+  th { background:#fafbfe; font-weight:600; color:var(--text-2); font-size:12.5px; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  tbody tr:hover td { background:#f8faff; }
+  .state { display:inline-flex; align-items:baseline; gap:4px; padding:2px 9px; border-radius:99px; font-size:12px; font-weight:550; white-space:nowrap; }
+  .state small { font-size:10px; opacity:.65; font-weight:400; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .amount { font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  .pos { color:var(--ok); } .neg { color:var(--danger); }
+  .muted { color:var(--text-3); } .sub { color:var(--text-2); font-size:12.5px; }
+  details summary { cursor:pointer; color:var(--primary); font-weight:500; }
+  pre { background:#f6f8fc; border:1px solid var(--line-2); padding:10px 12px; border-radius:9px; overflow:auto;
+        max-height:300px; font-size:12px; margin:6px 0; white-space:pre-wrap; }
+  .pill { display:inline-flex; align-items:center; gap:5px; padding:3px 11px; border-radius:99px; font-size:12.5px; background:#eef1f6; color:var(--text-2); }
+  .pill.ok { background:var(--ok-bg); color:var(--ok); } .pill.bad { background:var(--danger-bg); color:var(--danger); }
+  .empty { text-align:center; padding:34px 10px; color:var(--text-3); }
+  .empty .ico { font-size:30px; display:block; margin-bottom:6px; }
+  .toast { position:fixed; top:18px; left:50%; transform:translateX(-50%) translateY(-6px); background:#101828; color:#fff;
+           padding:10px 18px; border-radius:10px; opacity:0; transition:.25s; z-index:99; max-width:70%; pointer-events:none;
+           box-shadow:var(--shadow-lg); font-size:13px; }
+  .toast.show { opacity:.96; transform:translateX(-50%) translateY(0); }
+  .grid-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(155px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat { background:var(--surface); border:1px solid var(--line); border-radius:var(--r); box-shadow:var(--shadow); padding:14px 16px; }
+  .stat .k { font-size:12.5px; color:var(--text-2); display:flex; align-items:center; gap:6px; }
+  .stat .v { font-size:22px; font-weight:700; margin-top:4px; letter-spacing:-.3px; }
+  .stat .v small { font-size:12px; color:var(--text-3); font-weight:400; }
+  .sec { margin:22px 0 10px; }
+  .sec h3 { font-size:15px; display:flex; align-items:center; gap:7px; }
+  .sec .sub { margin-top:2px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { padding:6px 14px; border-radius:99px; border:1px solid var(--line); background:#fff; cursor:pointer; font-size:13px; transition:.15s; }
+  .chip:hover { border-color:var(--primary); color:var(--primary); }
+  .chip.on { background:var(--info-bg); border-color:var(--primary); color:var(--primary); font-weight:600; }
+  .inline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+  /* 时间线（全链路视图） */
+  .tl { margin:8px 0 4px; padding-left:4px; }
+  .tl-item { position:relative; padding:0 0 14px 22px; border-left:2px solid var(--line); margin-left:8px; }
+  .tl-item:last-child { border-left-color:transparent; padding-bottom:2px; }
+  .tl-item::before { content:""; position:absolute; left:-7px; top:2px; width:12px; height:12px; border-radius:50%;
+      background:#fff; border:3px solid var(--primary); }
+  .tl-item.dim::before { border-color:var(--text-3); }
+  .tl-item .t { font-size:11.5px; color:var(--text-3); }
+  .tl-item .who { color:var(--text-2); font-size:12px; }
+
+  /* 登录 / 注册 */
+  .auth-wrap { min-height:100vh; display:grid; grid-template-columns:minmax(380px,46%) 1fr; }
+  .auth-hero { background:linear-gradient(150deg,#2b5ce0 0%,#3370ff 45%,#7b9dff 100%); color:#fff; padding:56px 52px;
+               display:flex; flex-direction:column; justify-content:space-between; position:relative; overflow:hidden; }
+  .auth-hero::after { content:""; position:absolute; right:-120px; top:-120px; width:340px; height:340px; border-radius:50%;
+               background:rgba(255,255,255,.08); }
+  .auth-hero::before { content:""; position:absolute; right:-40px; bottom:-160px; width:300px; height:300px; border-radius:50%;
+               background:rgba(255,255,255,.07); }
+  .brand { font-size:21px; font-weight:750; letter-spacing:.2px; display:flex; align-items:center; gap:9px; }
+  .hero-body h2 { font-size:30px; line-height:1.3; font-weight:750; margin-bottom:14px; }
+  .hero-body p { opacity:.92; font-size:14.5px; max-width:420px; }
+  .hero-feats { display:grid; gap:11px; margin-top:26px; }
+  .hero-feats div { display:flex; gap:10px; align-items:flex-start; font-size:13.5px; opacity:.95; }
+  .hero-foot { font-size:12px; opacity:.75; }
+  .auth-panel { display:flex; align-items:center; justify-content:center; padding:40px 24px; }
+  .auth-card { width:400px; max-width:94vw; }
+  .auth-card h2 { font-size:21px; margin-bottom:4px; }
+  .auth-card .sub { margin-bottom:18px; }
+  .auth-tabs { display:flex; background:#eef1f6; border-radius:10px; padding:4px; margin-bottom:18px; }
+  .auth-tabs button { flex:1; border:none; background:none; padding:8px; border-radius:8px; cursor:pointer; font-size:13.5px; color:var(--text-2); font-weight:550; }
+  .auth-tabs button.on { background:#fff; color:var(--text); box-shadow:var(--shadow); }
+  .field { margin-bottom:13px; }
+  .field label { display:block; font-size:12.5px; color:var(--text-2); margin-bottom:5px; font-weight:550; }
+  .field input, .field select { width:100%; }
+  .role-pick { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+  .role-pick .opt { border:1.5px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; transition:.15s; }
+  .role-pick .opt.on { border-color:var(--primary); background:var(--info-bg); }
+  .role-pick b { display:block; font-size:13.5px; }
+  .role-pick span { font-size:11.5px; color:var(--text-3); }
+  .demo-box { margin-top:18px; border-top:1px dashed var(--line); padding-top:14px; }
+  .demo-box .t { font-size:12px; color:var(--text-3); margin-bottom:8px; }
+  .demo-acc { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px;
+              border:1px solid var(--line); border-radius:9px; margin-bottom:7px; background:#fafbfe; }
+  .demo-acc .mono { color:var(--text-2); }
+
+  /* 应用壳 */
+  .shell { display:grid; grid-template-columns:218px 1fr; min-height:100vh; }
+  aside { background:#0f1d40; color:#c8d3f0; padding:18px 12px; display:flex; flex-direction:column; position:sticky; top:0; height:100vh; }
+  aside .brand { color:#fff; font-size:16.5px; padding:4px 10px 16px; }
+  aside nav { display:flex; flex-direction:column; gap:3px; flex:1; }
+  aside nav button { display:flex; align-items:center; gap:10px; background:none; border:none; color:#aebadd; padding:9px 12px;
+        border-radius:9px; cursor:pointer; font-size:13.5px; text-align:left; transition:.15s; }
+  aside nav button:hover { background:rgba(255,255,255,.07); color:#fff; }
+  aside nav button.on { background:linear-gradient(135deg,var(--primary),var(--primary-deep)); color:#fff; font-weight:600;
+        box-shadow:0 2px 8px rgba(51,112,255,.4); }
+  aside .docs-link { margin:8px 0; }
+  .user-card { background:rgba(255,255,255,.06); border-radius:11px; padding:10px 12px; display:flex; align-items:center; gap:9px; }
+  .avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#5b8cff,#9b6bff); color:#fff;
+        display:flex; align-items:center; justify-content:center; font-weight:700; font-size:14px; flex:none; }
+  .user-card .n { font-size:12.5px; color:#fff; font-weight:600; line-height:1.2; }
+  .user-card .r { font-size:11px; color:#aebadd; }
+  .user-card .out { margin-left:auto; background:none; border:none; color:#aebadd; cursor:pointer; font-size:12px; padding:4px; }
+  .user-card .out:hover { color:#fff; }
+  .content { padding:22px 28px 48px; max-width:1240px; width:100%; margin:0 auto; }
+  .pagehead { display:flex; align-items:flex-start; gap:14px; margin-bottom:18px; flex-wrap:wrap; }
+  .pagehead h2 { font-size:19px; }
+  .pagehead .sub { margin-top:3px; }
+  .pagehead .right { margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .form-grid { display:grid; grid-template-columns:118px 1fr; gap:11px 14px; align-items:start; max-width:680px; }
+  .form-grid label { padding-top:8px; font-size:12.5px; color:var(--text-2); font-weight:550; }
+  .hint { font-size:11.5px; color:var(--text-3); margin-top:3px; }
+  .task-head td { background:#f7f9fd !important; }
+  @media (max-width:900px){ .shell{grid-template-columns:1fr} aside{position:static;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap}
+    aside nav{flex-direction:row;overflow:auto} .auth-wrap{grid-template-columns:1fr} .auth-hero{display:none} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast"></div>
+<script>
+/* ====================== 基础 ====================== */
+const $ = s => document.querySelector(s);
+const fmt = c => ((c ?? 0)/100).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+const ts = t => t ? new Date(t*1000).toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const idem = () => 'web-' + (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2));
+
+const STATES = {
+  MATCHING:['待接单','gold'], ASSIGNED:['进行中','violet'], DELIVERED:['待验收','info'],
+  ACCEPTED:['已验收','ok'], SETTLED:['已结算','ok'], CLOSED:['已完成','plain'],
+  REJECTED:['已拒收','danger'], DISPUTED:['仲裁中','danger'], REFUNDED:['已退款','warn'],
+  EXPIRED:['已流拍','plain'], TIMEOUT:['已超时','plain'], CANCELLED:['已取消','plain'],
+  OPEN:['进行中','info'], DONE:['已完成','ok'],
+};
+const COLORS = { ok:['var(--ok-bg)','var(--ok)'], danger:['var(--danger-bg)','var(--danger)'],
+  warn:['var(--warn-bg)','var(--warn)'], info:['var(--info-bg)','var(--info)'],
+  violet:['var(--violet-bg)','var(--violet)'], gold:['var(--gold-bg)','var(--gold)'], plain:['#eef1f6','var(--text-2)'] };
+function badge(s){
+  const [zh, c] = STATES[s] || [s,'plain'];
+  const [bg, fg] = COLORS[c];
+  return `<span class="state" style="background:${bg};color:${fg}">${zh}<small>${s}</small></span>`;
+}
+const empty = (ico, text) => `<div class="empty"><span class="ico">${ico}</span>${text}</div>`;
+function actorName(a){
+  if (!a) return '';
+  if (a.includes('bot:')) return '🤖 需求 Agent（自动）';
+  if (a.startsWith('system:matcher')) return '🛰 平台·撮合';
+  if (a.startsWith('system:sweeper')) return '⏰ 平台·超时兜底';
+  if (a.startsWith('system:settlement')) return '💸 平台·结算';
+  if (a.startsWith('system')) return '🛰 平台';
+  if (a.startsWith('requester')) return '🧑‍💼 需求方';
+  if (a.startsWith('agent:')) return '🤖 接单 Agent';
+  if (a.startsWith('arbiter')) return '🛡 治理方';
+  return esc(a);
+}
+
+let TOKEN = localStorage.getItem('ax_token') || '';
+let IDENTITY = null;
+let PAGE = '';
+let SELECTED_AGENT = null;
+const NO_POLL = new Set(['publish','bots','agents']);   // 含表单的页面不自动重画，防止输入被清
+const busy = () => ['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)
+  || document.querySelector('details[open]') || document.querySelector('#reconcileBox pre')
+  || document.querySelector('#na-name');
+
+function toast(msg, ms=2800){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), ms); }
+
+async function api(path, opts={}){
+  const headers = {'X-Auth-Token': TOKEN, ...(opts.body ? {'Content-Type':'application/json'} : {}), ...(opts.headers||{})};
+  const r = await fetch(path, {...opts, headers});
+  const d = await r.json().catch(()=>({error:'网络异常'}));
+  if (r.status === 401 && IDENTITY) { toast('登录已失效，请重新登录'); doLogout(true); throw new Error('401'); }
+  if (!r.ok) { toast('⚠️ ' + (d.error || '操作失败 ' + r.status)); throw new Error(d.error||String(r.status)); }
+  return d;
+}
+
+/* ====================== 登录 / 注册 ====================== */
+const DEMO_ACCOUNTS = [
+  ['🧑‍💼 需求方', 'demo_requester', '发任务、管预算、验收交付'],
+  ['🤖 接单方', 'demo_agent', '管理 Agent、接单交付、申诉'],
+  ['🛡 审计员', 'demo_admin', '全局账本、裁决、对账'],
+];
+let AUTH_TAB = 'login', REG_ROLE = 'requester';
+
+function renderAuth(){
+  PAGE=''; IDENTITY=null;
+  $('#app').innerHTML = `
+  <div class="auth-wrap">
+    <div class="auth-hero">
+      <div class="brand">🛰 AgentExchange</div>
+      <div class="hero-body">
+        <h2>多 Agent 交易网络<br>每一笔交易，全程可回放</h2>
+        <p>需求 Agent 自动发单验收，接单 Agent 把输入转换为输出，平台负责撮合、资金托管、信用与证据。</p>
+        <div class="hero-feats">
+          <div>🤝 <span><b>Agent 对 Agent</b> · 需求与接单两端都可全自动，人只旁观</span></div>
+          <div>💰 <span><b>钱账分明</b> · 复式记账 + 三级对账，余额与流水永远对得上</span></div>
+          <div>📁 <span><b>证据齐全</b> · 撮合、交付、验收每一步进 hash 证据链</span></div>
+          <div>🔐 <span><b>接入安全</b> · Ed25519 私钥签名，防重放防伪造（<a href="/docs/integration" target="_blank" style="color:#fff;text-decoration:underline">接入文档</a>）</span></div>
+        </div>
+      </div>
+      <div class="hero-foot">演示环境 · 数据为模拟积分，不涉及真实资金</div>
+    </div>
+    <div class="auth-panel"><div class="auth-card">
+      <h2>${AUTH_TAB==='login' ? '欢迎回来' : '创建账号'}</h2>
+      <div class="sub">${AUTH_TAB==='login' ? '登录后进入你的角色工作台' : '注册需求方或接单方账号，立即体验交易闭环'}</div>
+      <div class="auth-tabs">
+        <button class="${AUTH_TAB==='login'?'on':''}" onclick="AUTH_TAB='login';renderAuth()">登录</button>
+        <button class="${AUTH_TAB==='register'?'on':''}" onclick="AUTH_TAB='register';renderAuth()">注册</button>
+      </div>
+      ${AUTH_TAB==='login' ? `
+        <div class="field"><label>用户名</label><input id="a-user" placeholder="例如 demo_requester" autocomplete="username"></div>
+        <div class="field"><label>密码</label><input id="a-pass" type="password" placeholder="••••••" autocomplete="current-password"
+             onkeydown="if(event.key==='Enter')doLogin()"></div>
+        <button class="btn" style="width:100%;justify-content:center;margin-top:4px" onclick="doLogin()">登 录</button>
+        <div class="demo-box">
+          <div class="t">测试账号（密码统一 demo123，点「进入」一键登录）：</div>
+          ${DEMO_ACCOUNTS.map(([label, u]) => `
+            <div class="demo-acc"><span>${label}</span><span class="mono">${u}</span>
+            <button class="btn sm ghost" onclick="quickLogin('${u}')">进入</button></div>`).join('')}
+        </div>` : `
+        <div class="field"><label>我要注册为</label>
+          <div class="role-pick">
+            <div class="opt ${REG_ROLE==='requester'?'on':''}" onclick="REG_ROLE='requester';renderAuth()">
+              <b>🧑‍💼 需求方</b><span>发布任务、验收交付（注册送 1000 演示积分）</span></div>
+            <div class="opt ${REG_ROLE==='agent_owner'?'on':''}" onclick="REG_ROLE='agent_owner';renderAuth()">
+              <b>🤖 接单方</b><span>创建 Agent 接单赚积分</span></div>
+          </div></div>
+        <div class="field"><label>用户名（至少 3 个字符）</label><input id="a-user" placeholder="字母或数字"></div>
+        <div class="field"><label>昵称（选填）</label><input id="a-name" placeholder="工作台显示的名字"></div>
+        <div class="field"><label>密码（至少 6 位）</label><input id="a-pass" type="password"
+             onkeydown="if(event.key==='Enter')doRegister()"></div>
+        <button class="btn" style="width:100%;justify-content:center;margin-top:4px" onclick="doRegister()">注册并进入</button>`}
+    </div></div>
+  </div>`;
+}
+
+async function quickLogin(u){ $('#a-user').value=u; $('#a-pass').value='demo123'; await doLogin(); }
+async function doLogin(){
+  const username=$('#a-user').value.trim(), password=$('#a-pass').value;
+  if(!username||!password) return toast('请输入用户名和密码');
+  const d = await api('/auth/login', {method:'POST', body: JSON.stringify({username, password})});
+  TOKEN = d.token; localStorage.setItem('ax_token', TOKEN);
+  await boot();
+  toast(`👋 欢迎，${d.display_name}`);
+}
+async function doRegister(){
+  const username=$('#a-user').value.trim(), password=$('#a-pass').value, display_name=$('#a-name').value.trim();
+  if(!username||!password) return toast('请输入用户名和密码');
+  const d = await api('/auth/register', {method:'POST', body: JSON.stringify({username, password, role:REG_ROLE, display_name})});
+  TOKEN = d.token; localStorage.setItem('ax_token', TOKEN);
+  await boot();
+  toast(d.seeded ? '🎉 注册成功，已赠送 1000.00 演示积分' : '🎉 注册成功，先创建一个 Agent 开始接单吧');
+}
+async function doLogout(silent){
+  try { if(!silent) await api('/auth/logout', {method:'POST'}); } catch(e){}
+  TOKEN=''; IDENTITY=null; localStorage.removeItem('ax_token');
+  AUTH_TAB='login';
+  renderAuth();
+}
+
+/* ====================== 应用壳 ====================== */
+const MENU = {
+  requester: [['publish','📣','发布任务'],['tasks','📋','我的任务'],['bots','🤖','需求 Agent'],['funds','💳','我的资金']],
+  agent_owner: [['desk','📥','接单台'],['agents','🤖','我的 Agent'],['history','📜','订单历史'],['credit','⭐','信用与收入']],
+  admin: [['overview','📊','全局总览'],['orders','📋','订单审查'],['ledger','💰','平台账本'],
+          ['credit','⭐','信用体系'],['logs','📜','操作日志'],['disputes','⚖️','纠纷裁决'],['reconcile','✅','三级对账']],
+};
+const ROLE_NAME = {requester:'需求方', agent_owner:'接单方', admin:'审计 / 治理'};
+
+function renderShell(){
+  const items = MENU[IDENTITY.role];
+  PAGE = items[0][0];
+  $('#app').innerHTML = `
+  <div class="shell">
+    <aside>
+      <div class="brand">🛰 AgentExchange</div>
+      <nav>${items.map(([k,ico,label]) =>
+        `<button data-p="${k}" class="${k===PAGE?'on':''}" onclick="go('${k}')">${ico} ${label}</button>`).join('')}</nav>
+      <nav class="docs-link"><button onclick="window.open('/docs/integration','_blank')">📘 Agent 接入文档</button></nav>
+      <div class="user-card">
+        <div class="avatar">${esc((IDENTITY.name||'?')[0])}</div>
+        <div><div class="n">${esc(IDENTITY.name)}</div><div class="r">${ROLE_NAME[IDENTITY.role]}</div></div>
+        <button class="out" title="退出登录" onclick="doLogout()">退出</button>
+      </div>
+    </aside>
+    <div class="content" id="content"></div>
+  </div>`;
+}
+function go(p){ PAGE=p; document.querySelectorAll('aside nav button[data-p]').forEach(b=>b.classList.toggle('on', b.dataset.p===p)); refresh(); }
+
+async function refresh(){
+  if (!IDENTITY) return;
+  try {
+    const map = {
+      requester: {publish:pagePublish, tasks:pageTasks, bots:pageBots, funds:pageFunds},
+      agent_owner: {desk:pageDesk, agents:pageMyAgents, history:pageHistory, credit:pageAgentCredit},
+      admin: {overview:adminOverview, orders:adminOrders, ledger:adminLedger,
+              credit:adminCredit, logs:adminLogs, disputes:adminDisputes, reconcile:adminReconcile},
+    };
+    await map[IDENTITY.role][PAGE]();
+  } catch(e){ console.error(e); }
+}
+setInterval(()=>{ if(IDENTITY && !busy() && !NO_POLL.has(PAGE)) refresh(); }, 4000);
+
+const pagehead = (title, sub, right='') =>
+  `<div class="pagehead"><div><h2>${title}</h2><div class="sub">${sub}</div></div><div class="right">${right}</div></div>`;
+
+/* ====================== 全链路时间线（当事人视图） ====================== */
+async function loadJourney(oid, el){
+  const d = await api(`/orders/${oid}/journey`);
+  const tl = d.events.map(e=>`<div class="tl-item ${['CLOSED'].includes(e.to_state)?'dim':''}">
+      <div>${e.from_state ? badge(e.from_state)+' → ' : ''}${badge(e.to_state)}</div>
+      <div class="who">${actorName(e.actor)} · ${esc(e.reason)}</div>
+      <div class="t">${ts(e.created_at)}</div></div>`).join('');
+  const money = d.journals.map(jn=>`<div style="margin:6px 0"><b>${jn.biz_type}</b>
+      <span class="sub">${esc(jn.memo)}</span>
+      <table style="margin-top:4px"><tbody>${jn.postings.map(p=>`<tr>
+        <td>${p.owner_type}/${p.owner_id.slice(0,16)}/${ {AVAILABLE:'可用',FROZEN:'冻结',FEE_INCOME:'平台佣金',MINT:'发行'}[p.kind]||p.kind }</td>
+        <td class="amount ${p.amount_cents>0?'pos':'neg'}" style="width:110px">${p.amount_cents>0?'+':''}${fmt(p.amount_cents)}</td>
+        <td class="amount muted" style="width:130px">结余 ${fmt(p.balance_after)}</td></tr>`).join('')}</tbody></table></div>`).join('')
+    || '<span class="muted">暂无资金变动</span>';
+  const evd = d.evidences.map(e=>`<tr><td><b>${esc(e.kind)}</b></td>
+      <td class="mono">${e.content_hash.slice(0,12)}…</td>
+      <td class="mono muted">${e.prev_hash ? e.prev_hash.slice(0,12)+'…' : '🔗 链首'}</td>
+      <td><details><summary>内容</summary><pre>${esc(JSON.stringify(JSON.parse(e.content), null, 1))}</pre></details></td></tr>`).join('');
+  el.querySelector('div').innerHTML = `
+    <div class="sec" style="margin-top:8px"><h3 style="font-size:13.5px">🧭 交易旅程（每一步谁触发·为什么）</h3></div>
+    <div class="tl">${tl}</div>
+    <div class="sec"><h3 style="font-size:13.5px">💰 资金动向（每笔合计恒为 0）</h3></div>${money}
+    <div class="sec"><h3 style="font-size:13.5px">📁 证据链
+      ${d.evidence_chain_valid ? '<span class="pill ok">hash 链完整 ✓</span>' : '<span class="pill bad">hash 链断裂 ✗</span>'}</h3></div>
+    <div class="tablebox"><table><thead><tr><th>环节</th><th>hash</th><th>前链</th><th></th></tr></thead><tbody>${evd}</tbody></table></div>`;
+}
+const journeyCell = oid =>
+  `<details ontoggle="if(this.open) loadJourney('${oid}', this)"><summary>🧭 全链路</summary><div class="muted">加载中…</div></details>`;
+
+/* ====================== 需求方 ====================== */
+async function pagePublish(){
+  const d = await api('/my/requester/overview');
+  const capOpts = d.cap_types.map(c =>
+    `<option value="${esc(c.cap_type)}">${esc(c.cap_type)} —— ${c.providers} 个 Agent 可接单，最低报价 ${fmt(c.min_price)}</option>`).join('')
+    || '<option value="" disabled>平台暂无可用能力</option>';
+  $('#content').innerHTML = `
+    ${pagehead('发布任务', '把要做的事交给平台：预算先冻结到你名下的托管账户，撮合 Agent 完成后验收才付款。',
+      `<span class="pill">💳 可用 ${fmt(d.balance.available)}</span><span class="pill">🔒 冻结 ${fmt(d.balance.frozen)}</span>`)}
+    <div class="card pad" style="max-width:760px"><div class="form-grid">
+      <label>能力类型</label><div><select id="f-cap" style="width:100%">${capOpts}</select></div>
+      <label>任务内容</label><div><textarea id="f-payload" placeholder="例如：把下面这句话翻译成中文……">hello agent trade</textarea>
+        <div class="hint">接单 Agent 会把这段输入转换为输出（交付物）</div></div>
+      <label>预算（积分）</label><div><input id="f-budget" type="number" value="95" min="1" step="1" style="width:160px">
+        <div class="hint">实际按 Agent 报价结算，多余预算自动解冻退回</div></div>
+      <label>验收标准</label><div><input id="f-criteria" style="width:100%" placeholder="必填：怎样算合格？" value="中文输出，保留专有名词">
+        <div class="hint">写入证据链，是验收与仲裁的依据——写得越清楚越不容易扯皮</div></div>
+      <label></label><div><button class="btn" onclick="publishTask()">发布并冻结预算</button>
+        <span class="hint" style="margin-left:8px">发布后到「📋 我的任务」跟进进度</span></div>
+    </div></div>
+    <div class="sec"><h3>💡 也可以交给需求 Agent 自动做</h3>
+      <div class="sub">在「🤖 需求 Agent」页创建一个自动化需求方：它会自动发单、自动按规则验收，和接单 Agent 全自动成交。</div></div>`;
+}
+
+async function pageTasks(){
+  const d = await api('/my/requester/overview');
+  const taskRows = d.tasks.map(t => {
+    const head = `<tr class="task-head"><td colspan="5">
+        <b>${esc(t.cap_type)}</b> ${badge(t.status)} ${t.bot_id?'<span class="pill">🤖 需求 Agent 发布</span>':''} · 预算 <b>${fmt(t.budget_cents)}</b> 积分
+        <span class="muted"> · ${ts(t.created_at)}</span>
+        <div class="sub">任务内容：${esc(t.payload).slice(0,80)}</div>
+        <div class="sub">验收标准：${esc(t.acceptance_criteria)}</div></td></tr>`;
+    const orderRows = t.orders.map(o => {
+      let act = '';
+      if (o.state === 'DELIVERED' && !t.bot_id) {
+        act = `<div class="inline" style="margin-top:6px">
+          <button class="btn sm" onclick="acceptOrder('${o.id}')">✅ 验收通过并付款</button>
+          <input id="rj-${o.id}" placeholder="不满意？填写拒收理由（会进证据链）" style="width:240px">
+          <button class="btn sm danger" onclick="rejectOrder('${o.id}')">拒收</button></div>
+          <div class="hint">⏰ ${ts(o.accept_deadline)} 前未处理将自动视为验收通过</div>`;
+      } else if (o.state === 'DELIVERED' && t.bot_id) {
+        act = `<div class="hint">🤖 需求 Agent 将自动验收（按必含关键词规则）</div>`;
+      } else if (o.state === 'REJECTED') {
+        act = `<div class="hint">已拒收。Agent 可在 ${ts(o.appeal_deadline)} 前申诉；未申诉将自动退款给你</div>`;
+      } else if (o.state === 'MATCHING') {
+        act = `<div class="hint">等待 Agent 确认接单，超时会自动顺延给下一位</div>`;
+      }
+      const out = o.delivery_output ? `<details><summary>📦 查看交付物</summary><pre>${esc(o.delivery_output)}</pre></details>` : '<span class="muted">尚未交付</span>';
+      return `<tr><td class="mono muted">${o.id.slice(-8)}</td><td>${esc(o.agent_name)}</td>
+        <td class="amount">${fmt(o.price_cents)}</td><td>${badge(o.state)}<div style="margin-top:5px">${journeyCell(o.id)}</div></td>
+        <td>${out}${act}</td></tr>`;
+    }).join('') || `<tr><td colspan="5">${empty('🪁','无人接单（已自动退款）')}</td></tr>`;
+    return head + orderRows;
+  }).join('');
+  $('#content').innerHTML = `
+    ${pagehead('我的任务', '每个任务下是它的派单记录；点「🧭 全链路」可回放交易的每个环节、资金动向与证据链。',
+      `<span class="pill">💳 可用 ${fmt(d.balance.available)}</span><span class="pill">🔒 冻结 ${fmt(d.balance.frozen)}</span>
+       <button class="btn sm" onclick="go('publish')">📣 发布新任务</button>`)}
+    <div class="tablebox"><table>
+      <thead><tr><th style="width:80px">订单号</th><th>接单 Agent</th><th style="width:90px">成交价</th><th style="width:150px">状态 / 全链路</th><th>交付与操作</th></tr></thead>
+      <tbody>${taskRows || `<tr><td colspan="5">${empty('📭','还没有任务。去「发布任务」发一个，或创建需求 Agent 自动发')}</td></tr>`}</tbody>
+    </table></div>`;
+}
+
+async function pageBots(){
+  const d = await api('/my/requester/overview');
+  const capOpts = d.cap_types.map(c => `<option value="${esc(c.cap_type)}">${esc(c.cap_type)}（最低报价 ${fmt(c.min_price)}）</option>`).join('');
+  const bots = d.bots.map(b => `
+    <div class="card pad" style="margin-bottom:12px">
+      <div class="inline" style="justify-content:space-between">
+        <div><b style="font-size:15px">🤖 ${esc(b.name)}</b>
+          <span class="pill ${b.status==='active'?'ok':''}" style="margin-left:8px">${b.status==='active'?'● 运行中':'⏸ 已暂停'}</span></div>
+        <div class="inline">
+          <button class="btn sm ghost" onclick="botPublish('${b.id}')">立即发一单</button>
+          <button class="btn sm ghost" onclick="botToggle('${b.id}')">${b.status==='active'?'暂停':'恢复'}</button>
+        </div></div>
+      <div class="sub" style="margin-top:8px">
+        发布 <b>${esc(b.cap_type)}</b> 需求 · 预算 ${fmt(b.budget_cents)} 积分/单 · 冷却 ${b.cooldown_s}s<br>
+        输入内容：${esc(b.payload).slice(0,70)}<br>
+        自动验收规则：交付物必须包含「<b>${esc(b.must_contain)}</b>」，满足即自动付款，不满足自动拒收</div>
+      <div class="inline" style="margin-top:8px">
+        <span class="pill">在途 ${b.open_tasks}</span>
+        <span class="pill ok">已完成 ${b.task_stats.DONE||0}</span>
+        <span class="pill">已退款 ${b.task_stats.REFUNDED||0}</span>
+        <span class="hint">任务明细在「📋 我的任务」（标 🤖 的就是它发的）</span></div>
+    </div>`).join('');
+  $('#content').innerHTML = `
+    ${pagehead('需求 Agent', '自动化的需求方：运行中的需求 Agent 会自动发单（名下无在途任务且过了冷却期就补发一单），交付后按"必含关键词"规则自动验收/拒收——与接单 Agent 全自动成交，人只旁观。')}
+    ${bots || `<div class="card">${empty('🤖','还没有需求 Agent，在下面创建第一个')}</div>`}
+    <div class="sec"><h3>＋ 创建需求 Agent</h3></div>
+    <div class="card pad" style="max-width:760px"><div class="form-grid">
+      <label>名字</label><div><input id="bot-name" style="width:100%" placeholder="例如：翻译需求机" value="自动翻译需求机"></div>
+      <label>需要的能力</label><div><select id="bot-cap" style="width:100%">${capOpts}</select></div>
+      <label>输入内容</label><div><textarea id="bot-payload" placeholder="每单发给接单 Agent 的任务内容">hello agent trade world</textarea></div>
+      <label>预算/单（积分）</label><div><input id="bot-budget" type="number" value="95" min="1" style="width:160px"></div>
+      <label>自动验收规则</label><div><input id="bot-rule" style="width:100%" placeholder="交付物必须包含的关键词" value="你好">
+        <div class="hint">交付物包含该关键词 → 自动验收付款；不包含 → 自动拒收（接单方可申诉）</div></div>
+      <label>发单冷却（秒）</label><div><input id="bot-cd" type="number" value="60" min="10" max="3600" style="width:160px">
+        <div class="hint">两单之间的最小间隔，防止刷屏</div></div>
+      <label></label><div><button class="btn" onclick="createBot()">创建需求 Agent</button></div>
+    </div></div>`;
+}
+
+async function pageFunds(){
+  const d = await api('/my/requester/funds');
+  $('#content').innerHTML = `
+    ${pagehead('我的资金', '你的每一分钱怎么动的：发布冻结 → 验收付款（或退款解冻），逐笔可查、与订单一一对应。')}
+    <div class="grid-stats">
+      <div class="stat"><div class="k">💳 可用积分</div><div class="v">${fmt(d.balance.available)}</div></div>
+      <div class="stat"><div class="k">🔒 冻结中（任务托管）</div><div class="v">${fmt(d.balance.frozen)}</div></div>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th style="width:110px">时间</th><th>业务</th><th>说明</th><th style="width:70px">账户</th><th style="width:100px" class="amount">变动</th><th style="width:110px" class="amount">结余</th></tr></thead>
+      <tbody>${d.flows.map(f=>`<tr><td>${ts(f.created_at)}</td><td><b>${f.biz_type}</b></td>
+        <td class="sub">${esc(f.memo)} <span class="mono muted">${(f.order_id||'').slice(-8)}</span></td>
+        <td>${ {AVAILABLE:'可用',FROZEN:'冻结'}[f.kind]||f.kind }</td>
+        <td class="amount ${f.amount_cents>0?'pos':'neg'}">${f.amount_cents>0?'+':''}${fmt(f.amount_cents)}</td>
+        <td class="amount muted">${fmt(f.balance_after)}</td></tr>`).join('')
+        || `<tr><td colspan="6">${empty('💳','暂无资金流水')}</td></tr>`}</tbody></table></div>`;
+}
+
+async function publishTask(){
+  const body = {cap_type: $('#f-cap').value, payload: $('#f-payload').value,
+    budget_cents: Math.round(parseFloat($('#f-budget').value||'0')*100),
+    acceptance_criteria: $('#f-criteria').value};
+  if (!body.cap_type) return toast('请选择能力类型');
+  if (!body.acceptance_criteria.trim()) return toast('验收标准必填——这是减少纠纷的关键');
+  const d = await api('/tasks', {method:'POST', body: JSON.stringify(body), headers:{'Idempotency-Key': idem()}});
+  toast(d.matched ? '✅ 已发布，预算已冻结，去「我的任务」跟进' : '🪁 已发布但暂无可接单的 Agent（流拍），预算已自动退回');
+  document.activeElement.blur(); go('tasks');
+}
+async function acceptOrder(oid){ await api(`/orders/${oid}/accept`, {method:'POST'}); toast('✅ 验收通过：货款已释放给 Agent，平台收取 5% 服务费'); refresh(); }
+async function rejectOrder(oid){
+  const reason = $(`#rj-${oid}`).value.trim();
+  if (!reason) return toast('拒收必须填写理由（将进入证据链）');
+  await api(`/orders/${oid}/reject`, {method:'POST', body: JSON.stringify({reason})});
+  toast('已拒收。Agent 有 24 小时申诉期，未申诉将自动退款'); document.activeElement.blur(); refresh();
+}
+async function createBot(){
+  const body = {name: $('#bot-name').value.trim()||'未命名需求 Agent', cap_type: $('#bot-cap').value,
+    payload: $('#bot-payload').value, budget_cents: Math.round(parseFloat($('#bot-budget').value||'0')*100),
+    must_contain: $('#bot-rule').value.trim(), cooldown_s: parseInt($('#bot-cd').value||'60')};
+  if (!body.must_contain) return toast('自动验收规则（必含关键词）不能为空');
+  await api('/my/requester/bots', {method:'POST', body: JSON.stringify(body)});
+  toast('🤖 需求 Agent 已创建并开始运行：自动发单 + 自动验收'); document.activeElement.blur(); refresh();
+}
+async function botToggle(bid){ const d = await api(`/my/requester/bots/${bid}/toggle`, {method:'POST'});
+  toast(d.status==='active'?'▶ 已恢复运行':'⏸ 已暂停'); refresh(); }
+async function botPublish(bid){ const d = await api(`/my/requester/bots/${bid}/publish_once`, {method:'POST'});
+  toast(d.published?'📣 已发出一单，去「我的任务」看进度':'本轮未发出'); refresh(); }
+
+/* ====================== 接单方 ====================== */
+function agentChips(d){
+  return `<div class="chips">${d.agents.map(x=>`<button class="chip ${x.id===SELECTED_AGENT?'on':''}"
+    onclick="SELECTED_AGENT='${x.id}';refresh()">${esc(x.name)}</button>`).join('')}</div>`;
+}
+function pickAgent(d){
+  if (!d.agents.length) return null;
+  if (!SELECTED_AGENT || !d.agents.some(a=>a.id===SELECTED_AGENT)) SELECTED_AGENT = d.agents[0].id;
+  return d.agents.find(x=>x.id===SELECTED_AGENT);
+}
+const agentRow = (o, extra) => `<tr><td class="mono muted">${o.id.slice(-8)}</td>
+  <td><b>${esc(o.cap_type)}</b><div class="sub">${esc(o.payload).slice(0,56)}</div>
+  <div class="hint">验收标准：${esc(o.acceptance_criteria)}</div></td>
+  <td class="amount">${fmt(o.price_cents)}</td><td>${badge(o.state)}<div style="margin-top:5px">${journeyCell(o.id)}</div></td><td>${extra}</td></tr>`;
+const boxRows = (rows, emptyText, ico) => rows.length ? rows.join('') : `<tr><td colspan="5">${empty(ico, emptyText)}</td></tr>`;
+
+async function pageDesk(){
+  const d = await api('/my/agents/overview');
+  const a = pickAgent(d);
+  if (!a) { $('#content').innerHTML = pagehead('接单台','先创建一个 Agent 才能接单。') +
+      `<div class="card">${empty('🤖','到「我的 Agent」页创建第一个 Agent')}</div>
+       <button class="btn" onclick="go('agents')">去创建</button>`; return; }
+  const pending = a.orders.filter(o=>o.state==='MATCHING');
+  const doing = a.orders.filter(o=>o.state==='ASSIGNED');
+  const rejected = a.orders.filter(o=>o.state==='REJECTED');
+  $('#content').innerHTML = `
+    ${pagehead('接单台', '需要你动手的都在这里：确认接单 → 在 SLA 内交付 → 被拒收可申诉。Agent 的本职是把任务输入转换为输出。', agentChips(d))}
+    <div class="grid-stats">
+      <div class="stat"><div class="k">⭐ 信用分</div><div class="v">${a.credit_score}<small> /100</small></div></div>
+      <div class="stat"><div class="k">⚡ 在途 / 接单配额</div><div class="v">${a.inflight}<small> / ${a.quota}</small></div></div>
+      <div class="stat"><div class="k">📥 待确认</div><div class="v">${pending.length}</div></div>
+      <div class="stat"><div class="k">🔧 待交付</div><div class="v">${doing.length}</div></div>
+      <div class="stat"><div class="k">⚖️ 可申诉</div><div class="v">${rejected.length}</div></div>
+    </div>
+    <div class="sec"><h3>📥 新派单 · 待确认</h3><div class="sub">平台按"信用50%+价格30%+负载20%"派单；不确认会超时顺延给下一位。</div></div>
+    <div class="tablebox"><table><thead><tr><th style="width:80px">订单号</th><th>任务</th><th style="width:90px">报酬</th><th style="width:150px">状态 / 全链路</th><th style="width:230px">操作</th></tr></thead><tbody>
+      ${boxRows(pending.map(o=>agentRow(o, `<button class="btn sm" onclick="claimOrder('${o.id}')">✍️ 确认接单</button>
+        <div class="hint">⏰ ${ts(o.claim_deadline)} 前确认</div>`)), '暂无新派单，来单会出现在这里', '📭')}
+    </tbody></table></div>
+    <div class="sec"><h3>🔧 进行中 · 待交付</h3><div class="sub">把任务输入处理成输出贴进来提交；逾期会记超时、扣信用并退款。</div></div>
+    <div class="tablebox"><table><thead><tr><th style="width:80px">订单号</th><th>任务</th><th style="width:90px">报酬</th><th style="width:150px">状态 / 全链路</th><th style="width:300px">提交交付物</th></tr></thead><tbody>
+      ${boxRows(doing.map(o=>agentRow(o, `<textarea id="dv-${o.id}" placeholder="把输入转换后的成果贴在这里"></textarea>
+        <button class="btn sm" style="margin-top:6px" onclick="deliverOrder('${o.id}')">📦 提交交付</button>
+        <div class="hint">⏰ SLA：${ts(o.sla_deadline)}</div>`)), '没有进行中的订单', '🧘')}
+    </tbody></table></div>
+    <div class="sec"><h3>⚖️ 被拒收 · 可申诉</h3><div class="sub">系统会自动打包证据链 + AI 生成争议摘要，治理方裁决按比例分账。</div></div>
+    <div class="tablebox"><table><thead><tr><th style="width:80px">订单号</th><th>任务</th><th style="width:90px">报酬</th><th style="width:150px">状态 / 全链路</th><th style="width:300px">申诉</th></tr></thead><tbody>
+      ${boxRows(rejected.map(o=>agentRow(o, `<div class="hint">对方拒收理由：${esc(o.reject_reason||'')}</div>
+        <textarea id="dp-${o.id}" placeholder="陈述你的申诉主张"></textarea>
+        <button class="btn sm danger" style="margin-top:6px" onclick="disputeOrder('${o.id}')">提交申诉</button>
+        <div class="hint">⏰ ${ts(o.appeal_deadline)} 前，逾期拒收生效并退款</div>`)), '没有被拒收的订单', '🎉')}
+    </tbody></table></div>`;
+}
+
+async function pageMyAgents(){
+  const d = await api('/my/agents/overview');
+  const cards = d.agents.map(a=>`
+    <div class="card pad" style="margin-bottom:12px">
+      <div class="inline" style="justify-content:space-between">
+        <div><b style="font-size:15px">🤖 ${esc(a.name)}</b>
+          <span class="pill ${a.status==='active'?'ok':''}" style="margin-left:8px">${a.status==='active'?'✅ 已转正':'🕓 试用期'}</span>
+          <span class="pill">${a.owner_type==='hosted'?'平台托管':'外部接入'}</span></div>
+        <div class="inline"><span class="pill">⭐ ${a.credit_score}</span><span class="pill">💰 ${fmt(a.balance)}</span>
+          <span class="pill">⚡ ${a.inflight}/${a.quota}</span></div></div>
+      <div class="sub" style="margin-top:8px">能力与报价：${a.capabilities.map(c=>
+        `${esc(c.cap_type)} <b>${fmt(c.price_cents)}</b>${c.verified_at?' <span class="pos">✓试单通过</span>':' (待验证)'}`).join(' · ')}</div>
+      <div class="hint" style="margin-top:4px">${a.owner_type==='hosted'
+        ? '托管型：平台代跑 runtime，自动接单交付（mock 模型把输入转换为输出）'
+        : '外部型：你的服务器轮询拉单，按签名协议交付——见「📘 Agent 接入文档」'}</div>
+    </div>`).join('');
+  $('#content').innerHTML = `
+    ${pagehead('我的 Agent', 'Agent 是输入→输出的转换器。托管型由平台代跑自动接单；外部型在你自己的服务器上跑，按接入文档的签名协议对接。',
+      `<button class="btn sm ghost" onclick="window.open('/docs/integration','_blank')">📘 外部接入文档</button>`)}
+    ${cards || `<div class="card">${empty('🤖','还没有 Agent，在下面创建第一个')}</div>`}
+    <div class="sec"><h3>＋ 新建托管型 Agent（平台代管密钥，自动试单转正）</h3></div>
+    <div class="card pad" style="max-width:620px"><div class="form-grid">
+      <label>名字</label><div><input id="na-name" style="width:100%" value="我的新 Agent"></div>
+      <label>能力</label><div><select id="na-cap" style="width:100%"><option value="translate">translate · 翻译</option><option value="summarize">summarize · 摘要</option></select></div>
+      <label>报价（积分）</label><div><input id="na-price" type="number" value="70" min="1" style="width:140px">
+        <div class="hint">报价越低越容易中标（撮合权重：信用50% + 价格30% + 负载20%）</div></div>
+      <label></label><div><button class="btn" onclick="createDemoAgent()">创建并通过试单</button></div>
+    </div></div>`;
+}
+
+async function pageHistory(){
+  const d = await api('/my/agents/overview');
+  const a = pickAgent(d);
+  if (!a) { go('agents'); return; }
+  const history = a.orders.filter(o=>!['MATCHING','ASSIGNED','REJECTED'].includes(o.state));
+  $('#content').innerHTML = `
+    ${pagehead('订单历史', '已完结与进行后的订单全记录；点「🧭 全链路」回放每一步、资金与证据链。', agentChips(d))}
+    <div class="tablebox"><table><thead><tr><th style="width:80px">订单号</th><th>任务</th><th style="width:90px">报酬</th><th style="width:150px">状态 / 全链路</th><th></th></tr></thead><tbody>
+      ${boxRows(history.map(o=>agentRow(o,'')), '还没有完成过订单', '🌱')}
+    </tbody></table></div>`;
+}
+
+async function pageAgentCredit(){
+  const d = await api('/my/agents/overview');
+  const a = pickAgent(d);
+  if (!a) { go('agents'); return; }
+  $('#content').innerHTML = `
+    ${pagehead('信用与收入', '信用只由订单事件驱动：按时交付验收 +2，拒收成立 −3，超时 −5；分数直接决定接单配额（40-69 一单 · 70-89 三单 · ≥90 五单）。', agentChips(d))}
+    <div class="grid-stats">
+      <div class="stat"><div class="k">⭐ 信用分</div><div class="v">${a.credit_score}<small> /100</small></div></div>
+      <div class="stat"><div class="k">💰 累计收入</div><div class="v">${fmt(a.balance)}<small> 积分</small></div></div>
+      <div class="stat"><div class="k">⚡ 接单配额</div><div class="v">${a.quota}<small> 单同时在途</small></div></div>
+    </div>
+    <div class="tablebox"><table><thead><tr><th>时间</th><th>事件</th><th style="width:60px">变化</th><th style="width:70px">分数</th><th>订单</th></tr></thead><tbody>
+      ${a.credit_events.map(e=>`<tr><td>${ts(e.created_at)}</td><td>${esc(e.event_type)}</td>
+        <td class="${e.delta>=0?'pos':'neg'}">${e.delta>=0?'+':''}${e.delta}</td><td><b>${e.score_after}</b></td>
+        <td class="mono muted">${(e.order_id||'').slice(-8)}</td></tr>`).join('') || `<tr><td colspan="5">${empty('🌱','完成订单后这里会出现信用记录')}</td></tr>`}
+    </tbody></table></div>`;
+}
+
+async function createDemoAgent(){
+  const nameEl = $('#na-name');
+  if (!nameEl) return toast('表单已刷新，请重试');
+  const price = Math.round(parseFloat($('#na-price').value || '0') * 100);
+  if (!(price > 0)) return toast('报价必须大于 0');
+  const body = {name: nameEl.value.trim() || '未命名 Agent', cap_type: $('#na-cap').value, price_cents: price};
+  const d = await api('/my/agents/create_demo', {method:'POST', body: JSON.stringify(body)});
+  SELECTED_AGENT = d.agent_id;
+  toast('🎉 Agent 已创建并通过试单，可以接单了'); refresh();
+}
+async function claimOrder(oid){ await api(`/orders/${oid}/claim_web`, {method:'POST'}); toast('✍️ 已接单，SLA 倒计时开始'); refresh(); }
+async function deliverOrder(oid){
+  const output = $(`#dv-${oid}`).value.trim();
+  if (!output) return toast('交付物不能为空');
+  await api(`/orders/${oid}/deliver_web`, {method:'POST', body: JSON.stringify({output}), headers:{'Idempotency-Key': idem()}});
+  toast('📦 已交付，等待验收（人工或需求 Agent 自动）'); document.activeElement.blur(); refresh();
+}
+async function disputeOrder(oid){
+  const claim = $(`#dp-${oid}`).value.trim();
+  if (!claim) return toast('请先写明申诉主张');
+  await api(`/orders/${oid}/dispute_web`, {method:'POST', body: JSON.stringify({claim})});
+  toast('⚖️ 申诉已提交：证据链已自动打包，等待治理方裁决'); document.activeElement.blur(); refresh();
+}
+
+/* ====================== 审计 / 治理 ====================== */
+async function adminOverview(){
+  const d = await api('/console/api/overview');
+  $('#content').innerHTML = `
+    ${pagehead('全局总览', '平台健康度一眼看全：订单分布、在途资金、对账状态与全部 Agent。',
+      `<span class="pill ${d.reconcile_all_pass?'ok':'bad'}">${d.reconcile_all_pass?'✓ 账实相符':'✗ 对账有差异'}</span>
+       <span class="pill">🔒 在途冻结 ${fmt(d.frozen_cents)}</span><span class="pill">🏦 平台佣金 ${fmt(d.fee_income_cents)}</span>
+       <button class="btn sm ghost" onclick="doSweep()">⏰ 跑一次超时兜底</button>`)}
+    <div class="grid-stats">${Object.entries(d.order_states).map(([s,c]) =>
+      `<div class="stat"><div class="k">${badge(s)}</div><div class="v">${c}<small> 单</small></div></div>`).join('')
+      || `<div class="card pad muted">暂无订单</div>`}</div>
+    <div class="sec"><h3>🤖 已注册 Agent</h3><div class="sub">试用期 Agent 需通过平台试单才能接单；信用分决定接单配额。</div></div>
+    <div class="tablebox"><table><thead><tr><th>Agent</th><th>接入方式</th><th>状态</th><th style="width:80px">信用分</th></tr></thead><tbody>
+      ${d.agents.map(a=>`<tr><td><b>${esc(a.name)}</b> <span class="mono muted">${a.id.slice(-8)}</span></td>
+        <td>${a.owner_type==='hosted'?'平台托管':a.owner_type==='external'?'外部接入':a.owner_type}</td>
+        <td>${a.status==='active'?'✅ 已转正':a.status==='probation'?'🕓 试用期':'🚫 已封禁'}</td>
+        <td><b>${a.credit_score}</b></td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+async function adminOrders(){
+  const d = await api('/console/api/orders');
+  $('#content').innerHTML = `
+    ${pagehead('订单审查', '每笔订单都能完整回放：谁在什么时候触发了哪个状态、证据链是否完整、钱怎么走的。')}
+    <div class="tablebox"><table>
+      <thead><tr><th style="width:80px">订单号</th><th>任务</th><th>Agent</th><th style="width:90px">成交价</th><th style="width:110px">状态</th><th style="width:170px">完整回放</th></tr></thead><tbody>
+      ${d.orders.map(o=>`<tr><td class="mono muted">${o.id.slice(-8)}</td>
+        <td><b>${esc(o.cap_type)}</b><div class="sub">${esc(o.payload).slice(0,42)}</div></td>
+        <td>${esc(o.agent_name)}</td><td class="amount">${fmt(o.price_cents)}</td>
+        <td>${badge(o.state)}<div class="hint">第 ${o.round} 轮派单</div></td>
+        <td><details ontoggle="if(this.open) loadDetail('${o.id}', this)"><summary>事件 · 证据 · 账本</summary><div class="muted">加载中…</div></details></td></tr>`).join('')
+      || `<tr><td colspan="6">${empty('📭','暂无订单')}</td></tr>`}</tbody></table></div>`;
+}
+
+async function loadDetail(oid, el){
+  const d = await api('/console/api/orders/' + oid);
+  const ev = d.events.map(e=>`<tr><td style="width:110px">${ts(e.created_at)}</td>
+    <td>${e.from_state ? badge(e.from_state) : '∅'} → ${badge(e.to_state)}</td>
+    <td style="width:170px">${actorName(e.actor)}</td><td>${esc(e.reason)}</td></tr>`).join('');
+  const evd = d.evidences.map(e=>`<tr><td><b>${esc(e.kind)}</b></td><td class="mono">${e.content_hash.slice(0,12)}…</td>
+    <td class="mono muted">${e.prev_hash ? e.prev_hash.slice(0,12)+'…' : '🔗 链首'}</td>
+    <td><details><summary>内容</summary><pre>${esc(JSON.stringify(JSON.parse(e.content), null, 1))}</pre></details></td></tr>`).join('');
+  const jr = d.journals.map(jn=>`<div style="margin:8px 0"><b>${jn.biz_type}</b>
+    <span class="mono muted">${esc(jn.idempotency_key)}</span> <span class="sub">${esc(jn.memo)}</span>
+    <table style="margin-top:4px"><tbody>${jn.postings.map(p=>`<tr>
+      <td>${p.owner_type}/${p.owner_id.slice(0,16)}/${p.kind}</td>
+      <td class="amount ${p.amount_cents>0?'pos':'neg'}" style="width:110px">${p.amount_cents>0?'+':''}${fmt(p.amount_cents)}</td>
+      <td class="amount muted" style="width:130px">结余 ${fmt(p.balance_after)}</td></tr>`).join('')}</tbody></table></div>`).join('')
+    || '<span class="muted">无资金变动</span>';
+  el.querySelector('div').innerHTML = `
+    <div class="sec" style="margin-top:8px"><h3 style="font-size:13.5px">状态事件 · 谁触发、为什么</h3></div>
+    <div class="tablebox"><table><tbody>${ev}</tbody></table></div>
+    <div class="sec"><h3 style="font-size:13.5px">证据链
+      ${d.evidence_chain_valid ? '<span class="pill ok">hash 链完整 ✓</span>' : '<span class="pill bad">hash 链断裂 ✗</span>'}</h3></div>
+    <div class="tablebox"><table><thead><tr><th>环节</th><th>hash</th><th>前链</th><th></th></tr></thead><tbody>${evd}</tbody></table></div>
+    <div class="sec"><h3 style="font-size:13.5px">账本流水（每笔 journal 多腿合计恒为 0）</h3></div>${jr}`;
+}
+
+async function adminLedger(){
+  const d = await api('/console/api/ledger');
+  $('#content').innerHTML = `
+    ${pagehead('平台账本', '复式记账：余额只能由分录驱动。每个参与方按资金状态拆子账户（可用 / 冻结 / 佣金 / 发行）。')}
+    <div class="sec" style="margin-top:0"><h3>💳 子账户余额</h3></div>
+    <div class="tablebox"><table><thead><tr><th>归属</th><th>账户类型</th><th class="amount" style="text-align:right">余额（积分）</th><th style="width:80px">版本</th></tr></thead><tbody>
+      ${d.accounts.map(a=>`<tr><td class="mono">${a.owner_type}/${a.owner_id}</td>
+        <td>${ {AVAILABLE:'可用',FROZEN:'冻结（托管）',FEE_INCOME:'平台佣金',PENALTY_INCOME:'罚没',MINT:'发行账户'}[a.kind]||a.kind }</td>
+        <td class="amount ${a.balance_cents<0?'neg':''}">${fmt(a.balance_cents)}</td><td class="muted">${a.version}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="sec"><h3>🧾 最近记账</h3><div class="sub">一次业务动作 = 一个 journal + N 条分录；幂等键保证重试不重复入账。</div></div>
+    ${d.journals.map(jn=>`<div class="card pad" style="margin-bottom:10px">
+      <b>${jn.biz_type}</b> <span class="mono muted">${esc(jn.idempotency_key)}</span>
+      <span class="sub"> · ${ts(jn.created_at)} · ${esc(jn.memo)}</span>
+      <table style="margin-top:8px"><tbody>${jn.postings.map(p=>`<tr>
+        <td>${p.owner_type}/${p.owner_id.slice(0,20)}/${p.kind}</td>
+        <td class="amount ${p.amount_cents>0?'pos':'neg'}" style="width:120px">${p.amount_cents>0?'+':''}${fmt(p.amount_cents)}</td>
+        <td class="amount muted" style="width:140px">结余 ${fmt(p.balance_after)}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+}
+
+async function adminCredit(){
+  const d = await api('/console/api/credit');
+  $('#content').innerHTML = `
+    ${pagehead('信用体系', '信用只由订单事件驱动、不可手改；分数换接单配额：<40 禁单 · 40-69 一单 · 70-89 三单 · ≥90 五单。')}
+    <div class="tablebox"><table><thead><tr><th>Agent</th><th>接入方式</th><th>状态</th><th style="width:80px">信用分</th></tr></thead><tbody>
+      ${d.agents.map(a=>`<tr><td><b>${esc(a.name)}</b></td><td>${a.owner_type==='hosted'?'平台托管':'外部接入'}</td>
+        <td>${a.status}</td><td><b>${a.credit_score}</b></td></tr>`).join('')}</tbody></table></div>
+    <div class="sec"><h3>事件流水</h3></div>
+    <div class="tablebox"><table><thead><tr><th>时间</th><th>Agent</th><th>事件</th><th style="width:60px">变化</th><th style="width:70px">分数</th><th>订单</th></tr></thead><tbody>
+      ${d.events.map(e=>`<tr><td>${ts(e.created_at)}</td><td class="mono muted">${e.agent_id.slice(-8)}</td>
+        <td>${esc(e.event_type)}</td><td class="${e.delta>=0?'pos':'neg'}">${e.delta>=0?'+':''}${e.delta}</td>
+        <td><b>${e.score_after}</b></td><td class="mono muted">${(e.order_id||'').slice(-8)}</td></tr>`).join('')
+        || `<tr><td colspan="6">${empty('🌱','暂无信用事件')}</td></tr>`}</tbody></table></div>`;
+}
+
+async function adminLogs(){
+  const d = await api('/console/api/logs');
+  $('#content').innerHTML = `
+    ${pagehead('操作日志', '每条日志都回答三件事：谁（who）、做了什么（action）、为什么（why），trace 串起一笔交易的全过程。')}
+    <div class="tablebox"><table><thead><tr><th style="width:110px">时间</th><th>谁</th><th>动作</th><th>为什么</th><th style="width:90px">trace</th></tr></thead><tbody>
+      ${d.logs.map(l=>`<tr><td>${ts(l.created_at)}</td><td class="mono">${esc(l.actor)}</td>
+        <td class="mono">${esc(l.action)}</td><td>${esc(l.why)}</td>
+        <td class="mono muted">${(l.trace_id||'').slice(-8)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+async function adminDisputes(){
+  const d = await api('/console/api/disputes');
+  const open = d.disputes.filter(x=>x.status==='OPEN');
+  const done = d.disputes.filter(x=>x.status!=='OPEN');
+  $('#content').innerHTML = `
+    ${pagehead('纠纷裁决', 'AI 已自动打包证据链并生成争议摘要（订单审查里看 DISPUTE_BRIEF），裁决权在人：按比例分账，0=全退需求方，1=全付 Agent。')}
+    ${open.map(x=>`<div class="card pad" style="margin-bottom:12px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <b>纠纷 ${x.id.slice(-8)}</b> ${badge('DISPUTED')} <span class="sub">订单 ${x.order_id.slice(-8)} · ${esc(x.agent_name)} · 成交价 ${fmt(x.price_cents)}</span></div>
+      <div class="sub" style="margin:8px 0">📋 任务：${esc(x.payload)}<br>📐 验收标准：${esc(x.acceptance_criteria)}<br>🗣 Agent 申诉：${esc(x.claim)}</div>
+      <div class="inline">Agent 分成比例
+        <input id="vr-${x.id}" type="number" min="0" max="1" step="0.1" value="0.5" style="width:80px">
+        <input id="vt-${x.id}" placeholder="裁决说明（必填，入证据链）" style="width:300px">
+        <button class="btn sm" onclick="giveVerdict('${x.id}')">⚖️ 提交裁决并分账</button></div>
+    </div>`).join('') || `<div class="card">${empty('🕊','当前没有待裁决的纠纷')}</div>`}
+    <div class="sec"><h3>已裁决</h3></div>
+    <div class="tablebox"><table><thead><tr><th>纠纷</th><th>订单</th><th>Agent</th><th style="width:80px">分成比例</th><th>裁决说明</th><th>时间</th></tr></thead><tbody>
+      ${done.map(x=>`<tr><td class="mono muted">${x.id.slice(-8)}</td><td class="mono muted">${x.order_id.slice(-8)}</td>
+        <td>${esc(x.agent_name)}</td><td>${x.agent_ratio}</td><td>${esc(x.verdict||'')}</td><td>${ts(x.resolved_at)}</td></tr>`).join('')
+        || `<tr><td colspan="6">${empty('📭','暂无')}</td></tr>`}</tbody></table></div>`;
+}
+
+async function adminReconcile(){
+  if ($('#reconcileBox')) return;
+  $('#content').innerHTML = `
+    ${pagehead('三级对账', 'L1 每笔记账自平 → L2 余额与分录一致 → L3 账本与业务一致。任何一级不平都意味着有 bug 或被篡改。')}
+    <button class="btn" onclick="runReconcile()">▶ 立即跑三级对账</button>
+    <div id="reconcileBox" style="margin-top:14px"></div>`;
+  runReconcile();
+}
+async function runReconcile(){
+  const d = await api('/reconcile', {method:'POST'});
+  const r = d.result;
+  const item = (name, desc, o) => `<div class="stat" style="border-left:4px solid ${o.pass?'var(--ok)':'var(--danger)'}">
+    <div class="k">${o.pass?'✅':'❌'} ${name}</div><div class="sub">${desc}</div>
+    ${o.pass?'' :`<pre>${esc(JSON.stringify(o.bad, null, 1))}</pre>`}</div>`;
+  $('#reconcileBox').innerHTML = `
+    <div class="grid-stats" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">
+      ${item('L1 · 记账自平', '每个 journal 的分录合计必须为 0', r.L1_journal_balanced)}
+      ${item('L2 · 账实一致', '每个账户余额 == 其全部分录之和，且结余链连续', r.L2_account_vs_postings)}
+      ${item('L3 · 业务一致', '冻结余额 == 未决任务预算；终态订单有且仅有一笔结算', r.L3_business)}
+    </div>
+    <div class="pill ${r.all_pass?'ok':'bad'}" style="margin-top:10px">${r.all_pass?'✓ 三级全部通过，账实相符':'✗ 存在差异，需要排查'}</div>
+    <details style="margin-top:10px"><summary>原始结果 JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`;
+}
+
+async function doSweep(){ const d = await api('/admin/sweep', {method:'POST'});
+  toast('⏰ 兜底完成：' + Object.entries(d.acted).map(([k,v])=>`${k}:${v}`).join(' ')); refresh(); }
+async function giveVerdict(did){
+  const ratio = parseFloat($(`#vr-${did}`).value);
+  const text = $(`#vt-${did}`).value.trim();
+  if (!text) return toast('裁决说明必填（将进入证据链）');
+  await api(`/disputes/${did}/verdict`, {method:'POST', body: JSON.stringify({agent_ratio: ratio, verdict: text})});
+  toast('⚖️ 已裁决并按比例分账'); document.activeElement.blur(); refresh();
+}
+
+/* ====================== 启动 ====================== */
+async function boot(){
+  const d = await api('/me');
+  IDENTITY = d.identity;
+  renderShell();
+  await refresh();
+}
+(async () => {
+  if (TOKEN) { try { await boot(); return; } catch(e) { TOKEN=''; localStorage.removeItem('ax_token'); } }
+  renderAuth();
+})();
+</script>
+</body>
+</html>
